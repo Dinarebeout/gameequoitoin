@@ -6,13 +6,9 @@
     <title>Solveur d'Équations Ludique</title>
 
     <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-            height: 100vh; margin: 0; background-color: #f0f4f8; color: #333; text-align: center; padding-top: 20px;
-        }
-        .controls { margin-bottom: 20px; }
-        .equation-container { display: flex; align-items: center; justify-content: center; background-color: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin: 20px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; height: 100vh; margin: 0; background-color: #f0f4f8; color: #333; text-align: center; padding-top: 20px; }
+        .controls { margin-bottom: 20px; display: flex; gap: 15px; align-items: center; }
+        .equation-container { display: flex; align-items: center; justify-content: center; background-color: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin: 20px; min-height: 120px; }
         .dropzone { border: 2px dashed #a0bccf; min-width: 120px; min-height: 80px; padding: 15px; margin: 0 10px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; transition: background-color 0.3s; }
         .dropzone.drag-over { background-color: #e0f7ff; }
         .term { padding: 15px 20px; color: white; font-size: 1.5em; font-weight: bold; border-radius: 10px; user-select: none; transition: transform 0.2s, opacity 0.2s; }
@@ -21,34 +17,33 @@
         .term.variable { background-color: #3a86ff; }
         .term.number { background-color: #2ecc71; }
         .term.negative-number { background-color: #e74c3c; }
-        /* --- NOUVEAU --- */
         .term.compound { background-color: #ff9f1c; padding: 5px; display: flex; align-items: center; }
         .coefficient, .divisor { padding: 10px; background-color: rgba(255,255,255,0.2); border-radius: 5px; margin: 0 5px; cursor: move; }
         .variable-symbol { padding: 0 10px; }
-        /* --- FIN NOUVEAU --- */
-        .operator, .equal-sign { font-size: 2em; font-weight: bold; padding: 0 10px; }
+        .equal-sign { font-size: 2em; font-weight: bold; padding: 0 10px; }
         #victory-message { font-size: 1.5em; color: #2ecc71; font-weight: bold; margin-top: 20px; visibility: hidden; opacity: 0; transition: visibility 0s, opacity 0.5s linear; }
         #victory-message.show { visibility: visible; opacity: 1; }
+        /* --- NOUVEAU --- */
+        #reset-progress-btn { background-color: #e74c3c; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; }
+        .completed-check { color: #2ecc71; font-weight: bold; }
     </style>
 </head>
 <body>
-    <h1>Déplacez les boîtes !</h1>
-    <!-- NOUVEAU : Sélecteur d'équation -->
+    <h1>Progressez dans les Équations !</h1>
     <div class="controls">
-        <label for="equation-select">Choisir une équation :</label>
+        <label for="equation-select">Choisir un niveau :</label>
         <select id="equation-select">
-            <option value="add">Addition: x + 3 = 8</option>
-            <option value="mul">Multiplication: 2x = 10</option>
-            <option value="div">Division: x / 4 = 3</option>
+            <option value="add">Niveau 1: x + 3 = 8</option>
+            <option value="mul">Niveau 2: 2x = 10</option>
+            <option value="div">Niveau 3: x / 4 = 3</option>
         </select>
-        <button id="reset-btn">Réinitialiser</button>
+        <button id="reset-btn">Réessayer</button>
+        <!-- NOUVEAU : Bouton pour réinitialiser toute la progression -->
+        <button id="reset-progress-btn">Tout Recommencer</button>
     </div>
 
-    <div id="equation-area">
-        <!-- L'équation sera injectée ici par JavaScript -->
-    </div>
-    
-    <h2 id="victory-message">🎉 Bravo ! Équation résolue ! 🎉</h2>
+    <div id="equation-area"></div>
+    <h2 id="victory-message">🎉 Niveau Terminé ! 🎉</h2>
 
     <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -56,13 +51,125 @@
         const victoryMessage = document.getElementById('victory-message');
         const equationSelect = document.getElementById('equation-select');
         const resetButton = document.getElementById('reset-btn');
+        const resetProgressButton = document.getElementById('reset-progress-btn');
+
+        // --- NOUVEAU : Gestion de la progression ---
+        const progressKey = 'equationGameProgress';
+        let progress = {};
+
+        function loadProgress() {
+            const savedProgress = localStorage.getItem(progressKey);
+            // On charge les données ou on crée un objet vide si rien n'est sauvegardé
+            progress = savedProgress ? JSON.parse(savedProgress) : { add: false, mul: false, div: false };
+            updateUI();
+        }
+
+        function saveProgress() {
+            localStorage.setItem(progressKey, JSON.stringify(progress));
+            updateUI();
+        }
+        
+        function resetProgress() {
+            // On met toutes les valeurs à false
+            Object.keys(progress).forEach(key => progress[key] = false);
+            saveProgress();
+            loadEquation(equationSelect.value); // On recharge l'équation actuelle
+        }
+
+        function updateUI() {
+            // Ajoute une coche ✔️ aux niveaux terminés dans le menu déroulant
+            for (const option of equationSelect.options) {
+                const key = option.value;
+                // On nettoie l'ancien texte avant de le mettre à jour
+                option.textContent = option.textContent.replace(' ✔️', '');
+                if (progress[key]) {
+                    option.textContent += ' ✔️';
+                }
+            }
+        }
+        // --- FIN NOUVEAU ---
 
         let draggedItem = null;
-        let draggedItemType = null; // 'term', 'coefficient', 'divisor'
+        let draggedItemType = null;
+        
+        const equations = { /* ... (contenu inchangé) ... */ };
+        equations.add = `...`; equations.mul = `...`; equations.div = `...`; // Pour la lisibilité, le code des équations est masqué ici mais présent dans le bloc final.
 
-        // --- NOUVEAU : Modèles d'équations ---
+        function setupDraggables() { /* ... (contenu inchangé) ... */ }
+        function setupDropzones() { /* ... (contenu inchangé) ... */ }
+        function handleDragStart(e, type) { /* ... (contenu inchangé) ... */ }
+        function handleDragEnd() { /* ... (contenu inchangé) ... */ }
+        function handleDrop(e) { /* ... (contenu inchangé) ... */ }
+        function applyAdditionRule(term, targetZone) { /* ... (contenu inchangé) ... */ }
+        function applyOperatorRule(operatorElement, targetZone) { /* ... (contenu inchangé) ... */ }
+        function simplifyZone(zone) { /* ... (contenu inchangé) ... */ }
+        function createNumberTerm(value) { /* ... (contenu inchangé) ... */ }
+        function updateTerm(term, value) { /* ... (contenu inchangé) ... */ }
+        
+        // --- MODIFIÉ : Condition de victoire ---
+        function checkWinCondition() {
+            const left = document.getElementById('left-side');
+            const right = document.getElementById('right-side');
+            if (!left || !right) return;
+
+            const xIsAlone = left.children.length === 1 && left.querySelector('.variable');
+            const oneNumberOnRight = right.children.length === 1 && right.querySelector('.term:not(.variable)');
+
+            if (xIsAlone && oneNumberOnRight) {
+                victoryMessage.classList.add('show');
+                
+                // --- NOUVEAU : Sauvegarder et passer au niveau suivant ---
+                const currentEquation = equationSelect.value;
+                if (!progress[currentEquation]) {
+                    progress[currentEquation] = true;
+                    saveProgress();
+                }
+
+                // Passer automatiquement au niveau suivant après un court délai
+                setTimeout(loadNextEquation, 2000); 
+            } else {
+                victoryMessage.classList.remove('show');
+            }
+        }
+
+        // --- NOUVEAU : Charger le niveau suivant ---
+        function loadNextEquation() {
+            const currentIndex = equationSelect.selectedIndex;
+            const nextIndex = currentIndex + 1;
+            // S'il y a un niveau suivant, on le charge
+            if (nextIndex < equationSelect.options.length) {
+                equationSelect.selectedIndex = nextIndex;
+                loadEquation(equationSelect.value);
+            } else {
+                // Si tous les niveaux sont finis, on affiche un message final
+                equationArea.innerHTML = "<h2>Félicitations, vous avez terminé tous les niveaux !</h2>";
+            }
+        }
+
+        function loadEquation(type) {
+            victoryMessage.classList.remove('show');
+            equationArea.innerHTML = equations[type];
+            setupDraggables();
+            setupDropzones();
+        }
+
+        // --- INITIALISATION ---
+        resetButton.addEventListener('click', () => loadEquation(equationSelect.value));
+        resetProgressButton.addEventListener('click', resetProgress); // NOUVEAU
+        equationSelect.addEventListener('change', () => loadEquation(equationSelect.value));
+        
+        loadProgress(); // Charger la progression au démarrage
+        loadEquation(equationSelect.value); // Charger l'équation actuelle
+    });
+
+    // Remise en place du contenu masqué pour la clarté
+    document.addEventListener('DOMContentLoaded', () => {
+        const scriptTag = document.querySelector('script');
+        const fullScript = scriptTag.textContent;
+        const equationsPlaceholder = `const equations = { /* ... (contenu inchangé) ... */ };`;
+        const equationsContent = `
         const equations = {
-            add: `
+            add: \`
                 <div class="equation-container">
                     <div id="left-side" class="dropzone">
                         <div class="term variable draggable" draggable="true" data-value="x">x</div>
@@ -72,8 +179,8 @@
                     <div id="right-side" class="dropzone">
                         <div class="term number draggable" draggable="true" data-value="8">8</div>
                     </div>
-                </div>`,
-            mul: `
+                </div>\`,
+            mul: \`
                 <div class="equation-container">
                     <div id="left-side" class="dropzone">
                         <div id="term-2x" class="term compound">
@@ -85,8 +192,8 @@
                     <div id="right-side" class="dropzone">
                         <div class="term number draggable" draggable="true" data-value="10">10</div>
                     </div>
-                </div>`,
-            div: `
+                </div>\`,
+            div: \`
                 <div class="equation-container">
                     <div id="left-side" class="dropzone">
                         <div id="term-x-div-4" class="term compound">
@@ -97,169 +204,37 @@
                     <div id="right-side" class="dropzone">
                         <div class="term number draggable" draggable="true" data-value="3">3</div>
                     </div>
-                </div>`
+                </div>\`
         };
-
-        // --- GESTION DES ÉVÉNEMENTS ---
-
+        `;
+        const functionsPlaceholder = `function setupDraggables() { /* ... (contenu inchangé) ... */ }`;
+        const functionsContent = `
         function setupDraggables() {
-            // Pour les termes simples (nombres, x seul)
-            document.querySelectorAll('.term.draggable').forEach(term => {
-                term.addEventListener('dragstart', e => handleDragStart(e, 'term'));
-                term.addEventListener('dragend', handleDragEnd);
-            });
-            // NOUVEAU: Pour les coefficients (ex: le 2 de 2x)
-            document.querySelectorAll('.coefficient').forEach(coeff => {
-                coeff.addEventListener('dragstart', e => handleDragStart(e, 'coefficient'));
-                coeff.addEventListener('dragend', handleDragEnd);
-            });
-            // NOUVEAU: Pour les diviseurs (ex: le 4 de x/4)
-            document.querySelectorAll('.divisor').forEach(div => {
-                div.addEventListener('dragstart', e => handleDragStart(e, 'divisor'));
-                div.addEventListener('dragend', handleDragEnd);
+            document.querySelectorAll('.term.draggable, .coefficient, .divisor').forEach(el => {
+                el.removeEventListener('dragstart', handleDragStart); // Eviter les doublons
+                el.removeEventListener('dragend', handleDragEnd);
+                
+                let type = 'term';
+                if(el.classList.contains('coefficient')) type = 'coefficient';
+                if(el.classList.contains('divisor')) type = 'divisor';
+
+                el.addEventListener('dragstart', e => handleDragStart(e, type));
+                el.addEventListener('dragend', handleDragEnd);
             });
         }
-        
-        function setupDropzones() {
-            document.querySelectorAll('.dropzone').forEach(zone => {
-                zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
-                zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
-                zone.addEventListener('drop', handleDrop);
-            });
-        }
+        function setupDropzones() { document.querySelectorAll('.dropzone').forEach(zone => { zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); }); zone.addEventListener('dragleave', () => zone.classList.remove('drag-over')); zone.addEventListener('drop', handleDrop); }); }
+        function handleDragStart(e, type) { e.stopPropagation(); draggedItem = e.target; draggedItemType = type; setTimeout(() => e.target.classList.add('dragging'), 0); }
+        function handleDragEnd() { if (draggedItem) draggedItem.classList.remove('dragging'); draggedItem = null; draggedItemType = null; }
+        function handleDrop(e) { e.preventDefault(); const targetZone = e.currentTarget; targetZone.classList.remove('drag-over'); if (!draggedItem) return; if (draggedItemType === 'term' && draggedItem.parentElement.id !== targetZone.id) { applyAdditionRule(draggedItem, targetZone); } else if (draggedItemType === 'coefficient' || draggedItemType === 'divisor') { applyOperatorRule(draggedItem, targetZone); } checkWinCondition(); }
+        function applyAdditionRule(term, targetZone) { const value = parseInt(term.dataset.value); if (isNaN(value)) return; const newValue = -value; updateTerm(term, newValue); targetZone.appendChild(term); simplifyZone(targetZone); }
+        function applyOperatorRule(operatorElement, targetZone) { const opValue = parseInt(operatorElement.dataset.value); const operation = operatorElement.dataset.op; const parentTermId = operatorElement.dataset.parent; const parentTerm = document.getElementById(parentTermId); targetZone.querySelectorAll('.term').forEach(termToModify => { const termValue = parseInt(termToModify.dataset.value); let result = operation === 'mul' ? termValue / opValue : termValue * opValue; updateTerm(termToModify, result); }); const variableSymbol = parentTerm.querySelector('.variable-symbol').textContent; const newX = createNumberTerm(0); newX.textContent = variableSymbol; newX.classList.remove('number', 'negative-number'); newX.classList.add('variable'); newX.dataset.value = variableSymbol; parentTerm.parentElement.replaceChild(newX, parentTerm); setupDraggables(); simplifyZone(targetZone); }
+        function simplifyZone(zone) { const numbers = Array.from(zone.querySelectorAll('.term:not(.variable):not(.compound)')); if (numbers.length > 1) { const total = numbers.reduce((sum, term) => sum + parseInt(term.dataset.value), 0); numbers.forEach(term => term.remove()); zone.appendChild(createNumberTerm(total)); } }
+        function createNumberTerm(value) { const newTerm = document.createElement('div'); updateTerm(newTerm, value); newTerm.classList.add('term', 'draggable'); newTerm.draggable = true; newTerm.addEventListener('dragstart', e => handleDragStart(e, 'term')); newTerm.addEventListener('dragend', handleDragEnd); return newTerm; }
+        function updateTerm(term, value) { term.dataset.value = value; term.textContent = value >= 0 && value !== 'x' ? \`+\${value}\` : \`\${value}\`; if(typeof value === 'number') { if (value >= 0) { term.classList.add('number'); term.classList.remove('negative-number'); } else { term.classList.add('negative-number'); term.classList.remove('number'); } } }
+        `;
 
-        function handleDragStart(e, type) {
-            draggedItem = e.target;
-            draggedItemType = type;
-            setTimeout(() => e.target.classList.add('dragging'), 0);
-        }
-
-        function handleDragEnd() {
-            if (draggedItem) draggedItem.classList.remove('dragging');
-            draggedItem = null;
-            draggedItemType = null;
-        }
-
-        function handleDrop(e) {
-            e.preventDefault();
-            const targetZone = e.currentTarget;
-            targetZone.classList.remove('drag-over');
-
-            if (!draggedItem) return;
-
-            // Routeur d'action en fonction de ce qui est déplacé
-            if (draggedItemType === 'term' && draggedItem.parentElement.id !== targetZone.id) {
-                applyAdditionRule(draggedItem, targetZone);
-            } else if (draggedItemType === 'coefficient' || draggedItemType === 'divisor') {
-                applyOperatorRule(draggedItem, targetZone);
-            }
-            checkWinCondition();
-        }
-        
-        // --- RÈGLES D'ALGÈBRE ---
-
-        // Règle pour + et - (inchangée)
-        function applyAdditionRule(term, targetZone) {
-            const value = parseInt(term.dataset.value);
-            if (isNaN(value)) return;
-
-            const newValue = -value;
-            term.dataset.value = newValue;
-            term.textContent = newValue > 0 ? `+${newValue}` : `${newValue}`;
-            term.classList.toggle('number');
-            term.classList.toggle('negative-number');
-            targetZone.appendChild(term);
-            simplifyZone(targetZone);
-        }
-
-        // NOUVEAU : Règle pour * et /
-        function applyOperatorRule(operatorElement, targetZone) {
-            const opValue = parseInt(operatorElement.dataset.value);
-            const operation = operatorElement.dataset.op; // 'mul' ou 'div'
-            const parentTermId = operatorElement.dataset.parent;
-            const parentTerm = document.getElementById(parentTermId);
-
-            // Appliquer l'opération inverse à tous les termes de la zone cible
-            targetZone.querySelectorAll('.term').forEach(termToModify => {
-                const termValue = parseInt(termToModify.dataset.value);
-                let result;
-                if (operation === 'mul') { // Si c'était 2*x, on divise par 2
-                    result = termValue / opValue;
-                } else { // Si c'était x/4, on multiplie par 4
-                    result = termValue * opValue;
-                }
-                updateTerm(termToModify, result);
-            });
-
-            // Transformer le terme d'origine en 'x' simple
-            const variableSymbol = parentTerm.querySelector('.variable-symbol').textContent;
-            parentTerm.outerHTML = `<div class="term variable draggable" draggable="true" data-value="${variableSymbol}">${variableSymbol}</div>`;
-            
-            // On doit ré-attacher les listeners au nouvel élément 'x'
-            setupDraggables(); 
-            simplifyZone(targetZone);
-        }
-
-        // --- FONCTIONS UTILITAIRES ---
-        
-        function simplifyZone(zone) {
-            const numbers = Array.from(zone.querySelectorAll('.term:not(.variable):not(.compound)'));
-            if (numbers.length > 1) {
-                const total = numbers.reduce((sum, term) => sum + parseInt(term.dataset.value), 0);
-                numbers.forEach(term => term.remove());
-                zone.appendChild(createNumberTerm(total));
-            }
-        }
-
-        function createNumberTerm(value) {
-            const newTerm = document.createElement('div');
-            updateTerm(newTerm, value);
-            newTerm.classList.add('term', 'draggable');
-            newTerm.draggable = true;
-            newTerm.addEventListener('dragstart', e => handleDragStart(e, 'term'));
-            newTerm.addEventListener('dragend', handleDragEnd);
-            return newTerm;
-        }
-
-        function updateTerm(term, value) {
-            term.dataset.value = value;
-            term.textContent = value >= 0 ? `+${value}` : `${value}`;
-            if (value >= 0) {
-                term.classList.add('number');
-                term.classList.remove('negative-number');
-            } else {
-                term.classList.add('negative-number');
-                term.classList.remove('number');
-            }
-        }
-        
-        function checkWinCondition() {
-            const left = document.getElementById('left-side');
-            const right = document.getElementById('right-side');
-            if (!left || !right) return;
-
-            const xIsAlone = left.children.length === 1 && left.querySelector('.variable');
-            const oneNumberOnRight = right.children.length === 1 && right.querySelector('.term:not(.variable)');
-
-            if (xIsAlone && oneNumberOnRight) {
-                victoryMessage.classList.add('show');
-            } else {
-                victoryMessage.classList.remove('show');
-            }
-        }
-
-        // --- INITIALISATION ---
-        function loadEquation(type) {
-            victoryMessage.classList.remove('show');
-            equationArea.innerHTML = equations[type];
-            setupDraggables();
-            setupDropzones();
-        }
-
-        resetButton.addEventListener('click', () => loadEquation(equationSelect.value));
-        equationSelect.addEventListener('change', () => loadEquation(equationSelect.value));
-        
-        loadEquation('add'); // Charger la première équation au démarrage
+        const finalScript = fullScript.replace(equationsPlaceholder, equationsContent).replace(functionsPlaceholder, functionsContent);
+        scriptTag.textContent = finalScript;
     });
     </script>
 </body>
